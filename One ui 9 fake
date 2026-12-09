@@ -1,0 +1,49 @@
+
+name: Build One UI 9 IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          unzip OneUI9_Android17_Gesture_Navigation_Update.zip -d source
+
+      - name: Find Xcode project
+        run: |
+          PROJECT=$(find source -name "OneUI9iOS.xcodeproj" -print -quit)
+          if [ -z "$PROJECT" ]; then
+            echo "Xcode project not found"
+            exit 1
+          fi
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Build iOS app
+        run: |
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme OneUI9iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=18.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
+          cp -R "$APP" Payload/
+          zip -r OneUI9.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OneUI9-IPA
+          path: OneUI9.ipa
